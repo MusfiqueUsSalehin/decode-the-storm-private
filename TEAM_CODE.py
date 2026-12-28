@@ -4,8 +4,11 @@ Pipeline, once per tick:
   1. World    - forecast wind, storms, no-fly zones and blackouts with the engine's own rules.
   2. Planner  - every drone holds a list of stops; orders are inserted where they add the most
                 expected score, then improved by ruin-and-recreate search (fixed work per tick).
-  3. Executor - turns the first stop into one legal action. A drone only leaves a hub when an exact
-                flight simulation says it can finish the leg and still reach a hub.
+  3. Executor - simulates travel with the visible forecast, checks energy for service and
+                recovery, then chooses a legal first step and a viable approach to the next stop.
+
+Only the public config and observations are used. Forecasts beyond the warning
+horizons assume the last visible wind and hazard information persists.
 
 Stops: ("L", hub, (orders...)) load | ("C", hub) charge | ("D", order) deliver | ("S", zone) scan
 """
@@ -32,6 +35,7 @@ CFG = {
     "fade": 40.0,        # length of the endgame ramp where future value goes to zero
     "idle": 0.0,         # how strongly idle same-class drones lower the price of time
     "retry": 3.0,        # ticks between re-checks of an unplaceable order
+    "batch_window": 4,   # maximum age for deferring a flexible single pickup
     "debug": 0.0,
     "fs": -1.0, "fr": -1.0, "fh": -1.0,   # fleet override for tuning
 }
@@ -42,6 +46,7 @@ SH = 70       # storm forecast length
 R_DROP = 19.4
 R_HUB = 24.2
 hypot = math.hypot
+DIRECTIONS = tuple((math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)) for i in range(16))
 
 
 def seg_hits(x1, y1, x2, y2, cx, cy, r):
@@ -306,7 +311,7 @@ class SkyFleetController:
 
     # ------------------------------------------------------------------ exact flight simulation
     def fly(self, d, x, y, pay, bx, by, r, k, avoid, side):
-        """Engine-exact flight. Returns (ticks, energy, nfz_hits, x, y, first_cmd, saw_obstacle)."""
+        """Forecast a flight using the engine movement rules. Returns (ticks, energy, nfz_hits, x, y, first_cmd, saw_obstacle)."""
         W = self.W
         s = d.s
         fixed = d.base + 0.12 * pay
@@ -508,8 +513,8 @@ class SkyFleetController:
                 best, bc = c, q
         return best
 
-    def chain(self, d, x, y, pay, run, hub, k):
-        """Exact energy of a run of D/S stops followed by a hub. Returns (energy, ticks, hits, first_cmd)."""
+    def chain(self, d, x, y, pay, run, hub, k, terminal=False):
+        """Forecast energy of a run of D/S stops followed by a hub. Returns (energy, ticks, hits, first_cmd)."""
         en = 0.0
         hits = 0
         k0 = k
@@ -528,7 +533,10 @@ class SkyFleetController:
             hits += f[2]
             x, y = f[3], f[4]
             if st[0] == "D":
-                en += 0.3
+                if any(hypot(x-cx, y-cy) <= r+0.01 for cx, cy, r in self.W.storms[min(k, SH)]):
+                    en += 0.72
+                else:
+                    en += 0.3
                 k += 1
                 pay = max(0.0, pay - o["weight"])
         left = self.W.tmax - self.t - k
@@ -536,8 +544,9 @@ class SkyFleetController:
             return en, k - k0, hits, first
         hx, hy = self.hubs[hub]
         f = self.best_fly(d, x, y, pay, hx, hy, R_HUB, k)
-        if left <= 45:
-            # Endgame: hovering until the final tick can be cheaper than flying home.
+        # Hovering only replaces an optional final return. Never cancel
+        # an intermediate trip to collect cargo or recharge.
+        if terminal and left <= 45:
             e, h = self.hover(x, y, k)
             if h == 0 and (f[0] > left or e < f[1]):
                 return en + e, k - k0 + left, hits, (first if first is not None else (None, None))
@@ -665,7 +674,10 @@ class SkyFleetController:
                     drops.append((o, kk))
                     kk += 1
                     pp -= o["weight"]
-                    x, y = ox, oy
+                    # Continue from the near edge of the service disk, not its center.
+                    if m:
+                        factor = min(1.0, (R_DROP - 0.4) / max(1.0, hypot(x - ox, y - oy)))
+                        x, y = ox + factor * (x - ox), oy + factor * (y - oy)
                 elif typ == "S":
                     z = self.zones[st[1]]
                     m, dist, xb, pen = self.leg(s, x, y, z["x"], z["y"], d.sensor - 3.0, kk)
@@ -732,7 +744,10 @@ class SkyFleetController:
             b -= en
             used += en
             k = kk + c + m
-            x, y = hx, hy
+            # The next load begins at the docking point reached on this leg.
+            if m:
+                factor = min(1.0, (R_HUB - 0.4) / max(1.0, hypot(x - hx, y - hy)))
+                x, y = hx + factor * (x - hx), hy + factor * (y - hy)
             cur = hub
             pay = pp
             idx = j
@@ -979,6 +994,13 @@ class SkyFleetController:
         q = [st for st in p if st[0] == "D" and st[1] in cargo]
         if self.evaluate(d, q) > -INF:
             return q
+        # The coarse leg estimate can incorrectly divert an aircraft carrying
+        # a heavy parcel. Check the lighter return trip before giving up.
+        if q and d.hub is None:
+            option = self.safe_delivery(d, q)
+            if option:
+                self.rescue.add(d.id)
+                return q
         best, bv = None, -INF
         for i in range(len(q) + 1):
             for h in self.hub_ids:
@@ -1071,6 +1093,7 @@ class SkyFleetController:
             lows = sum(1 for d in self.active if d.hub == h and d.b < 0.6 * d.bmax)
             self.wait[h] = max(0, lows - self.pads[h])
         self.nev = 0
+        self.rescue = set()
         self.memo = {}
         self.fh = {}
         self.optimise()
@@ -1111,10 +1134,125 @@ class SkyFleetController:
                     acts.append({"type": "CHARGE", "drone_id": d.id, "hub_id": h, "debug_label": label})
                 else:
                     acts.append({"type": "IDLE", "drone_id": d.id, "debug_label": "wait_pad" if on else "no_power"})
+        for a in acts:
+            if a["type"] == "MOVE":
+                self.align_arrival(self.byid[a["drone_id"]], a)
+        if self.W.nfz:
+            for i, action in enumerate(acts):
+                d = self.byid[action["drone_id"]]
+                if d.hub is None or action["type"] == "MOVE":
+                    acts[i] = self.escape_warning(d, action)
         return acts
+
+    def align_arrival(self, d, action):
+        """Choose a reachable service point with a shorter next leg, at the same arrival tick."""
+        stops = self.plans[d.id]
+        if len(stops) < 2 or d.b < 15.0:
+            return
+        st, nxt = stops[:2]
+        if st[0] == "D":
+            o = self.orders[st[1]]
+            x, y, r = o["x"], o["y"], R_DROP
+            off = 2
+        elif st[0] == "L":
+            x, y = self.hubs[st[1]]
+            r = R_HUB
+            off = 2
+        else:
+            return
+        if nxt[0] == "D":
+            o = self.orders[nxt[1]]
+            bx, by, rad = o["x"], o["y"], R_DROP
+        elif nxt[0] in "LC":
+            bx, by = self.hubs[nxt[1]]
+            rad = R_HUB
+            off = 1 if nxt[0] == "C" else off
+        else:
+            return
+        if hypot(x-d.x, y-d.y) > r + d.s + 14:
+            return
+        W = self.W
+        wx, wy = W.wx[0], W.wy[0]
+        if any(hypot(d.x-cx,d.y-cy) <= cr + 1.0 for cx,cy,cr in W.storms[0]):
+            return
+        if any(a <= self.t+1 <= b+1 and hypot(x-cx,y-cy) <= cr+r+d.s+14
+               for cx,cy,cr,a,b in W.nfz):
+            return
+        px, py, _, _ = self.advance(d.x, d.y, action["x"]-d.x, action["y"]-d.y, d.s, wx, wy)
+        if hypot(x-px,y-py) > r:
+            return
+        def cost(ax, ay):
+            # Ticks dominate, with distance breaking ties at the same ETA.
+            dist = hypot(bx-ax,by-ay)
+            n = 0
+            while n < 65 and hypot(bx-ax-W.cx[off+n]+W.cx[off],by-ay-W.cy[off+n]+W.cy[off]) > d.s*n+rad:
+                n += 1
+            return n * 90.0 + dist + 0.85*hypot(ax-d.x,ay-d.y)
+        best = cost(px,py)
+        for dx, dy in DIRECTIONS:
+            ax, ay = x + dx*r, y + dy*r
+            if not (0 <= ax <= 1000 and 0 <= ay <= 1000 and 0 <= ax-wx <= 1000 and 0 <= ay-wy <= 1000):
+                continue
+            if hypot(ax-d.x-wx, ay-d.y-wy) > d.s - .005:
+                continue
+            val = cost(ax,ay)
+            if val + 0.5 < best and not any(seg_hits(d.x,d.y,ax,ay,cx,cy,cr+1) for cx,cy,cr in W.storms[0]):
+                if any(hypot(ax-cx,ay-cy) <= cr+3 for cx,cy,cr in W.storms[1]):
+                    continue
+                action["x"], action["y"] = ax - wx, ay - wy
+                best = val
+
+    def escape_warning(self, d, action):
+        """Do not spend the last escape tick servicing cargo inside a warning circle."""
+        W = self.W
+        for cx, cy, radius, start, end in W.nfz:
+            remaining = start - self.t - 1
+            if remaining < 0 or remaining > 10:
+                continue
+            wx, wy = W.wx[0], W.wy[0]
+            sp = d.s
+            if any(hypot(d.x-x, d.y-y) <= r for x,y,r in W.storms[0]):
+                sp *= 0.55
+            if action["type"] == "MOVE":
+                px, py, _, _ = self.advance(d.x,d.y,action["x"]-d.x,action["y"]-d.y,sp,wx,wy)
+            else:
+                px, py = d.x, d.y
+            if hypot(px-cx,py-cy) > radius+0.1:
+                continue
+            # Integrate drift and projected escape speed. Keep a buffer for
+            # a delivery tick or a moving storm before activation.
+            ax, ay = px-cx + W.cx[remaining+1]-wx, py-cy + W.cy[remaining+1]-wy
+            if hypot(ax,ay) + remaining * sp > radius + 0.1 + 0.35*sp:
+                continue
+            if any(hypot(px-x,py-y) <= 24.9 for x,y in self.hubs.values()):
+                continue
+            theta = math.atan2(d.y-cy + W.cy[remaining+1], d.x-cx + W.cx[remaining+1])
+            best = None
+            for offset in (0, 0.4, -0.4, 0.8, -0.8, 1.5, -1.5, 2.2, -2.2, math.pi):
+                a = theta + offset
+                x, y, tx, ty = self.advance(d.x,d.y,sp*math.cos(a),sp*math.sin(a),sp,wx,wy)
+                if self.bad(d.x,d.y,x,y,self.t):
+                    continue
+                clear = hypot(x-cx+W.cx[remaining+1]-wx,y-cy+W.cy[remaining+1]-wy)
+                if best is None or clear > best[0]:
+                    best = clear, tx, ty
+            if best and best[0] > hypot(ax,ay) + 0.1:
+                self.cleared.pop(d.id,None)
+                return {"type": "MOVE", "drone_id": d.id, "x": best[1], "y": best[2],
+                        "debug_label": "clear warning"}
+        return action
 
     def act(self, d, want):
         stops = self.plans[d.id]
+        # Route repair can remove a stop that was just reached. Drop the
+        # cargo before carrying its weight all the way back through a storm.
+        if d.cargo and (not stops or stops[0][0] != "D"):
+            nearby = [self.orders[a] for a in d.cargo
+                      if hypot(self.orders[a]["x"]-d.x, self.orders[a]["y"]-d.y) <= 19.99]
+            if nearby:
+                o = min(nearby, key=lambda a: (a["deadline_tick"], -a["v"], a["id"]))
+                return {"type": "DELIVER", "drone_id": d.id, "order_id": o["id"],
+                        "debug_label": "drop on recovery"}
         while stops and stops[0][0] == "C" and d.hub == stops[0][1]:
             run, nxt = self.segment(stops[1:])
             need = self.need(d, d.pay, run, nxt, 0)
@@ -1144,6 +1282,16 @@ class SkyFleetController:
                 run, nxt = self.segment(stops[1:])
                 need = self.need(d, pay, run, nxt, 1)
                 if d.b >= need:
+                    # An uncommitted aircraft can take a better batch on the next tick.
+                    if (not d.cargo and len(st[2]) == 1 and len(stops) == 2
+                            and run and run[0][0] == "D" and self.t < self.W.tmax - 40):
+                        o = self.orders[st[2][0]]
+                        if (o["pw"] < 4 and self.t - o["spawn_tick"] < CFG["batch_window"]
+                                and o["deadline_tick"] - self.t > 8 + hypot(o["x"] - d.x, o["y"] - d.y) / d.s):
+                            if d.b >= d.bmax - 0.01:
+                                return {"type": "IDLE", "drone_id": d.id, "debug_label": "batch window"}
+                            want[d.hub].append((1, d.b / d.bmax, d, "batch window"))
+                            return None
                     return {"type": "LOAD", "drone_id": d.id, "hub_id": d.hub, "order_ids": list(st[2]), "debug_label": f"load {len(st[2])}: {st[2][0]}"}
                 if d.b >= d.bmax - 0.01:
                     for a in st[2]:
@@ -1185,17 +1333,58 @@ class SkyFleetController:
         return v
 
     def need(self, d, pay, run, nxt, k):
-        if nxt is None:
+        terminal = nxt is None
+        if terminal:
             x, y = self.end_point(d, run)
             nxt = self.final_hub(d, x, y, k)[0][0]
-        en = self.chain(d, d.x, d.y, pay, run, nxt, k)[0]
+        en = self.chain(d, d.x, d.y, pay, run, nxt, k, terminal)[0]
         return min(d.bmax if en + 1.5 <= d.bmax else INF, en * (1.0 + CFG["margin_pct"]) + CFG["margin"])
+
+    def safe_delivery(self, d, run):
+        """Check unloading in flight followed by any safe dock or terminal hover."""
+        if not run or any(st[0] != "D" for st in run):
+            return None
+        x, y, k, pay, energy = d.x, d.y, 0, d.pay, 0.0
+        first = None
+        for _, oid in run:
+            o = self.orders[oid]
+            m, e, hits, x, y, cmd, _ = self.best_fly(d, x, y, pay, o["x"], o["y"], R_DROP, k)
+            k += m
+            if hits or self.t + k > o["expire_tick"] or self.t + k >= self.W.tmax:
+                return None
+            if hypot(o["x"]-x, o["y"]-y) > 19.99:
+                return None
+            if any(a <= self.t + k <= b and hypot(x - cx, y - cy) <= r + 0.1
+                   for cx, cy, r, a, b in self.W.nfz):
+                return None
+            energy += e + 0.72
+            if energy + 1.0 > d.b:
+                return None
+            if first is None:
+                first = cmd
+            k += 1
+            pay -= o["weight"]
+        if first is None or first[0] is None:
+            return None
+        if self.W.tmax - self.t - k <= 35:
+            e, hits = self.hover(x, y, k)
+            if not hits and e + energy + 1.5 <= d.b:
+                return first
+        for hx, hy in self.hubs.values():
+            m, e, hits, fx, fy, _, _ = self.best_fly(d, x, y, pay, hx, hy, R_HUB, k)
+            if not hits and e + energy + 1.5 <= d.b and hypot(fx-hx, fy-hy) < 24.99:
+                return first
+        return None
 
     def move(self, d, stops):
         run, nxt = self.segment(stops)
+        if d.id in self.rescue and run and run[0][0] == "D":
+            cmd = self.safe_delivery(d, run)
+            if cmd:
+                return {"type": "MOVE", "drone_id": d.id, "x": cmd[0], "y": cmd[1], "debug_label": "light return"}
         last = self.cleared.get(d.id)
         if last is not None and last[0] == run and last[1] == nxt and last[2] == self.W.sig and run and last[3] == self.t - 1:
-            # Same segment, same forecast: the exact simulation already cleared it, only the next step is needed.
+            # Reuse a clearance only if both route and visible forecast agree.
             tgt = self.orders[run[0][1]] if run[0][0] == "D" else self.zones[run[0][1]]
             r = R_DROP if run[0][0] == "D" else d.sensor - 3.0
             cmd = self.best_fly(d, d.x, d.y, d.pay, tgt["x"], tgt["y"], r, 0)[5]
@@ -1207,13 +1396,18 @@ class SkyFleetController:
         if nxt is None:
             x, y = self.end_point(d, run)
             nxt = self.final_hub(d, x, y, 0)[0][0]
-        en, _, hits, cmd = self.chain(d, d.x, d.y, d.pay, run, nxt, 0)
+        en, _, hits, cmd = self.chain(d, d.x, d.y, d.pay, run, nxt, 0, asked is None)
         if d.b >= en + 1.5:
             self.cleared[d.id] = (run, asked, self.W.sig, self.t)
         label = f"to {run[0][1]}" if run else f"to {nxt}"
         if run and run[0][0] == "S":
             label = f"scan {run[0][1]}"
         if d.hub is None and d.b < en + 0.4:
+            if run and d.cargo:
+                alternative = self.safe_delivery(d, run)
+                if alternative:
+                    return {"type": "MOVE", "drone_id": d.id, "x": alternative[0],
+                            "y": alternative[1], "debug_label": "light return"}
             # cannot finish the segment: divert to the hub that leaves the most battery
             best = None
             for h in self.hub_ids:

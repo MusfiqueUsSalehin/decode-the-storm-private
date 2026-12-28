@@ -1,0 +1,242 @@
+[
+  [
+    "valley",
+    51,
+    83,
+    "D02_H",
+    "STRATEGY",
+    "Decode the Storm",
+    "A Heavy enters a storm with two parcels. Should it turn back now or deliver both and fly home lighter?",
+    "Follow D02_H in Valley Ops."
+  ],
+  [
+    "fleet",
+    0,
+    0,
+    null,
+    "STRATEGY",
+    "Drafting the fleet",
+    "Two Heavies carry bulky loads. Three Runners handle medium orders. Scouts bring speed and wide sensors.",
+    "A third Heavy cost 18.6 points per map in an early 25-map test."
+  ],
+  [
+    "valley",
+    0,
+    34,
+    null,
+    "STRATEGY",
+    "Time is worth points",
+    "Critical orders count four times as much as Standard. Late deliveries in grace earn half value and lose deadline credit.",
+    "We subtract estimated time and energy costs from each route’s reward."
+  ],
+  [
+    "gale",
+    61,
+    94,
+    null,
+    "STRATEGY",
+    "Replan every tick",
+    "We try different stops for new orders, then remove and reassign a few uncollected jobs. We keep changes that raise estimated points.",
+    "A fixed seed makes the search repeatable."
+  ],
+  [
+    "valley",
+    8,
+    37,
+    null,
+    "STRATEGY",
+    "Wait for a partner",
+    "A flexible single order can wait up to four ticks for another parcel. This saves a flight when the two fit together.",
+    "Critical orders skip this wait."
+  ],
+  [
+    "geometry",
+    0,
+    0,
+    null,
+    "STRATEGY",
+    "Aim inside the circle",
+    "Among points we can reach this tick, we prefer one that shortens the next leg in the forecast wind.",
+    "Delivery and docking each have a radius."
+  ],
+  [
+    "gale",
+    98,
+    132,
+    null,
+    "STRATEGY",
+    "Plan an exit",
+    "We compare storm detours and check each flight segment against active zones. A warning can trigger an early exit.",
+    "Wind forecasts cover only 20 ticks."
+  ],
+  [
+    "valley",
+    68,
+    75,
+    "D02_H",
+    "VALLEY OPS",
+    "Two orders in a storm",
+    "At tick 72, D02_H loads 9.3 kg at H2. The Critical parcel loses 3.3% of its original value per tick after pickup.",
+    "Freshness bottoms out at 35%."
+  ],
+  [
+    "valley",
+    75,
+    86,
+    "D02_H",
+    "VALLEY OPS",
+    "Deliver or retreat?",
+    "We simulate the return with a lighter load. The Heavy delivers 6.3 kg at tick 85, two ticks before deadline.",
+    "Just 3 kg remain on board."
+  ],
+  [
+    "valley",
+    86,
+    96,
+    "D02_H",
+    "VALLEY OPS",
+    "A second deadline",
+    "The Heavy continues east. At tick 93 it delivers the Urgent parcel with three ticks to spare.",
+    "It can now fly empty to a different hub."
+  ],
+  [
+    "valley",
+    96,
+    116,
+    "D02_H",
+    "VALLEY OPS",
+    "A narrow return",
+    "D02_H reaches H3 with only 1.4 battery at tick 112. It starts charging one tick later.",
+    "A wind change could have erased that margin."
+  ],
+  [
+    "gale",
+    20,
+    32,
+    "D10_S",
+    "GALE CORRIDOR",
+    "Six hidden orders",
+    "Scout D10_S sweeps its sensor past the recon center at tick 28. The scan reveals six jobs and starts their deadlines.",
+    "Hidden orders count even if we miss the scan."
+  ],
+  [
+    "gale",
+    35,
+    45,
+    "D02_H",
+    "GALE CORRIDOR",
+    "One flight for three",
+    "At tick 41, D02_H picks up 11.8 kg of newly revealed cargo. A Runner could carry only 7.5 kg.",
+    "The Heavy can take all three parcels."
+  ],
+  [
+    "gale",
+    45,
+    62,
+    "D02_H",
+    "GALE CORRIDOR",
+    "Three on-time drops",
+    "The Heavy delivers the Urgent parcel at tick 56 and the Critical parcels at 57 and 60.",
+    "Across the fleet, four of six hidden orders arrive on time."
+  ],
+  [
+    "frontier",
+    44,
+    62,
+    "D07_S",
+    "FRONTIER RELAY",
+    "An 866-unit delivery",
+    "Scout D07_S loads a 3.6 kg Urgent parcel at H2 on tick 51. It heads for H3 to recharge en route.",
+    "The deadline is tick 84."
+  ],
+  [
+    "frontier",
+    62,
+    69,
+    "D07_S",
+    "FRONTIER RELAY",
+    "Charge just enough",
+    "Four charging ticks at H3 raise the battery from 28.6 to 64.6. The Scout leaves before reaching its capacity of 85.",
+    "The same drone keeps the parcel."
+  ],
+  [
+    "frontier",
+    69,
+    89,
+    "D07_S",
+    "FRONTIER RELAY",
+    "Five ticks to spare",
+    "D07_S delivers at tick 79 and returns to H3. Waiting for a full battery would have cost three more ticks.",
+    "This route uses an intermediate charging stop."
+  ],
+  [
+    "cold",
+    83,
+    113,
+    null,
+    "COLD CHAIN SURGE",
+    "When H1 loses power",
+    "At tick 90 the central hub stops charging. We compare the wait for power with the cost of reaching another hub.",
+    "Drones can still load and rest here."
+  ],
+  [
+    "cold",
+    113,
+    139,
+    null,
+    "COLD CHAIN SURGE",
+    "More drops, fewer points",
+    "During the outage, 20 of 22 deliveries arrive on time. Over the full map, seven more deliveries still cost us 1.50 points.",
+    "Deadline and early credit fell."
+  ],
+  [
+    "public",
+    0,
+    0,
+    null,
+    "RESULTS",
+    "Public score up 41.11",
+    "Each set counts 70% of the mean and 30% of the weakest map. Frontier Relay rose from 595.15 to 636.77.",
+    "The baseline is our previous working controller."
+  ],
+  [
+    "holdout",
+    0,
+    0,
+    null,
+    "GENERALIZATION",
+    "42 new maps",
+    "We froze the code before testing. The second set adds clustered drops, uneven hub demand and bursts of new orders.",
+    "These are generated maps. The judging maps remain unseen."
+  ],
+  [
+    "cold",
+    145,
+    181,
+    null,
+    "LIMITATIONS",
+    "Where we still lose",
+    "We won 33 of 42 tests. There were two no-fly violations across those maps, but no crashes or invalid actions.",
+    "Heavy cargo and long routes still limit throughput."
+  ],
+  [
+    "frontier",
+    183,
+    215,
+    null,
+    "METHOD",
+    "AI and offline play",
+    "Claude Code and Codex helped develop and test the controller. Codex also prepared the captions and replay video.",
+    "The Python controller runs offline using visible information only."
+  ],
+  [
+    "valley",
+    215,
+    239,
+    null,
+    "FINAL ROUND",
+    "669.45 public points",
+    "We group compatible orders, aim for the next leg and check the battery after each drop.",
+    "Across four public maps, 373 deliveries and zero safety penalties."
+  ]
+]

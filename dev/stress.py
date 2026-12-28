@@ -27,8 +27,9 @@ def build():
     for k, m in M.items(): m["id"] = k; (D / f"{k}.json").write_text(json.dumps(m))
 if __name__ == "__main__":
     build(); bad = 0
+    bot = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else E.ROOT / "bot.py"
     with ProcessPoolExecutor(4) as ex:
-        for n, sc, i in ex.map(E.one, [(str(E.ROOT / "bot.py"), str(p), {}) for p in sorted(D.glob("*.json"))]):
+        for n, sc, i in ex.map(E.one, [(str(bot), str(p), {}) for p in sorted(D.glob("*.json"))]):
             if "error" in i: print(n, "FAILED", i["error"]); bad += 1; continue
             s = i["s"]; print(f"{n:<18}{sc:7.1f} {s['delivered_orders']:>3}/{s['total_orders']} crash{s['crashed_drones']} nfz{s['nfz_violations']} inv{s['invalid_actions']} swallowed{i['err']} {i['errmsg'][:90]} fleet {i['fleet']} cpu{i['cpu']:.1f}s worst{i['worst']*1000:.0f}ms")
     print("hard failures:", bad)

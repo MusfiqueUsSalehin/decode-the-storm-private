@@ -1,0 +1,12 @@
+all_heavy           286.4  27/201 crash0 nfz0 inv0 swallowed0  fleet 5/3/2 cpu2.5s worst24ms
+all_hubs_dark       544.9  92/183 crash0 nfz0 inv0 swallowed0  fleet 4/3/2 cpu3.3s worst46ms
+corner_drops        303.2  31/185 crash0 nfz0 inv0 swallowed0  fleet 4/3/2 cpu3.8s worst48ms
+double_orders       495.4 121/365 crash0 nfz0 inv0 swallowed0  fleet 4/3/2 cpu4.2s worst68ms
+five_storms         589.5  80/169 crash0 nfz0 inv0 swallowed0  fleet 5/3/2 cpu2.6s worst33ms
+huge_budget         676.5 107/185 crash0 nfz0 inv0 swallowed0  fleet 9/3/2 cpu2.2s worst21ms
+hurricane           652.0  99/169 crash0 nfz0 inv0 swallowed0  fleet 5/3/2 cpu2.5s worst37ms
+nfz_on_hubs         605.2  85/169 crash0 nfz0 inv0 swallowed0  fleet 5/3/2 cpu2.5s worst71ms
+no_orders             0.0   0/0 crash0 nfz0 inv0 swallowed0  fleet 4/3/2 cpu0.2s worst1ms
+one_hub             538.0  77/185 crash0 nfz0 inv0 swallowed0  fleet 4/3/2 cpu1.6s worst18ms
+one_scout_budget    223.9  16/185 crash0 nfz0 inv0 swallowed0  fleet 1/0/0 cpu1.1s worst12ms
+hard failures: 0

@@ -1,0 +1,33 @@
+Running pre-submission self-check on: TEAM_CODE.py
+[PASS] AST security & import check passed.
+[PASS] SkyFleetController loaded in sandbox successfully.
+
+Checking scenario: pub_01_valley_ops.json
+[PASS] Timing OK (init_cpu: 46.88 ms, total_cpu: 2234.38 ms, avg_wall: 9.576 ms, max_wall: 27.152 ms).
+[PASS] 100% deterministic across repeated runs.
+       Fleet: S:4 R:3 H:2 ($950/$1000, draft)
+       Score: 710.72 (1000 base + early bonus) (val=302.5, sla=164.4, eff=102.5, safe=125.0, early=+16.4)
+       Ops: deliv=92/145, recon=0/0, crashes=0, nfz=0, invalid=0
+
+Checking scenario: pub_02_gale_corridor.json
+[PASS] Timing OK (init_cpu: 31.25 ms, total_cpu: 3093.75 ms, avg_wall: 13.738 ms, max_wall: 35.203 ms).
+[PASS] 100% deterministic across repeated runs.
+       Fleet: S:5 R:3 H:2 ($1030/$1050, draft)
+       Score: 705.65 (1000 base + early bonus) (val=297.3, sla=162.2, eff=104.4, safe=125.0, early=+16.7)
+       Ops: deliv=101/155, recon=1/1, crashes=0, nfz=0, invalid=0
+
+Checking scenario: pub_03_cold_chain_surge.json
+[PASS] Timing OK (init_cpu: 31.25 ms, total_cpu: 1406.25 ms, avg_wall: 5.628 ms, max_wall: 17.141 ms).
+[PASS] 100% deterministic across repeated runs.
+       Fleet: S:4 R:3 H:2 ($950/$1000, draft)
+       Score: 680.69 (1000 base + early bonus) (val=288.0, sla=151.5, eff=103.4, safe=125.0, early=+12.8)
+       Ops: deliv=108/160, recon=1/1, crashes=0, nfz=0, invalid=0
+
+Checking scenario: pub_04_frontier_relay.json
+[PASS] Timing OK (init_cpu: 15.62 ms, total_cpu: 1750.00 ms, avg_wall: 7.065 ms, max_wall: 15.990 ms).
+[PASS] 100% deterministic across repeated runs.
+       Fleet: S:5 R:3 H:2 ($1030/$1100, draft)
+       Score: 636.77 (1000 base + early bonus) (val=251.6, sla=137.9, eff=107.9, safe=125.0, early=+14.4)
+       Ops: deliv=72/145, recon=1/1, crashes=0, nfz=0, invalid=0
+
+[RESULT] All pre-submission checks PASSED.

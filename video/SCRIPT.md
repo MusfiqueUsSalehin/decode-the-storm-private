@@ -1,134 +1,211 @@
-# Decode the Storm: video script (draft)
+# Decode the Storm | Four-minute caption script
 
-Target length is about 4:30. The limit is 3 to 5 minutes. Read it in your own voice, or show the lines as captions. AI voiceovers are not allowed.
+Each section takes ten seconds. The film uses the supplied Viewer’s map rendering with the four saved replays in `video/replays`. The gold ring marks the selected drone. Battery and payload come from the recorded frame. The route diagram is illustrative. The film is silent and the captions include AI credit.
 
-**Fill in before recording:** every `[BRACKET]` below. The credit line must be true for your team, so write that one yourselves.
+## Rebuilding the [finished video](Decode-the-Storm.mp4)
 
----
+Edit [story.json](story.json) to change the captions or replay selections. The [renderer](render.cjs) uses Node.js, Playwright, Google Chrome and FFmpeg with the `libopenh264` encoder. These tools are only needed to rebuild the video. From the repository root, run the following commands with Chrome installed and FFmpeg on your path.
 
-## 1. Opening (0:00 to 0:20)
-
-**Show:** Clip 1, starter bot and our bot side by side.
-
-> Same map. Same storms. Two controllers.
->
-> On the left is the starter bot. By tick one hundred, it has lost seven of its nine drones. On the right is ours. It has lost none.
->
-> We are [TEAM NAME], and this is how it works.
-
-## 2. Strategy and trade-offs (0:20 to 1:40)
-
-**Show:** a simple slide with three boxes, **Forecast → Plan → Execute**. At "For our fleet", switch to the fleet table at the end of this file.
-
-> Every tick, our controller forecasts, plans and executes.
->
-> It uses the engine's own rules to predict wind, storms, no-fly zones and blackouts.
->
-> Then every drone gets a list of stops. Each new order goes where it adds the most expected score. Then we pull a few orders out, put them back another way, and keep the change only if the total improves. A simple "nearest drone" rule can't see that two orders could share one trip.
->
-> A Critical order is worth four times a Standard one. But drone time and battery have a price too, so a small order far away has to earn its trip.
->
-> Before leaving a hub, a drone simulates the whole flight, and goes only if it can finish safely with battery to spare.
->
-> For our fleet, we take four or five Scouts, three Runners and two Heavies, or fewer on a tight budget. We tested other mixes on twenty-five maps. Five Heavies and no Runners lost about fifty points a map. Five Runners and one Heavy gained about seven. But on twenty-one maps we had kept aside, it lost seven. So we kept the balanced fleet.
-
-## 3. Replay walkthrough (1:40 to 2:55)
-
-**Show:** Clip 2.
-
-> Gale Corridor. This Heavy has just delivered an order. Before going home, it scans the recon zone and reveals six hidden orders. Within twenty ticks, one Runner has delivered two of them. Both are Critical, and both are on time.
-
-**Show:** Clip 3.
-
-> Later, this Scout loads a Critical order, but a storm blocks the straight line. It flies around, twenty-three percent further, never touches the storm, and still arrives on time.
-
-**Show:** Clip 4.
-
-> Frontier Relay. This drop is over seven hundred units away. The Scout slips past a surging storm, stops at hub three for one quick charge, and delivers with three ticks to spare.
-
-**Show:** Clip 5.
-
-> Cold Chain. Hub one loses power for forty-six ticks. The fleet still makes twenty-four deliveries during the blackout, twenty-three of them on time.
->
-> But look at this Runner. It lands with four battery just as the power goes out, and it is stuck until the power returns. That is a real weakness, and we'll come back to it.
-
-## 4. Generalization (2:55 to 3:45)
-
-**Show:** the results table at the end of this file.
-
-> Nothing in our code is written for one map. It reads the hubs, the budget and the hazards, and adapts.
->
-> To check that, we generated our own maps: tight budgets, heavy cargo, few charging pads, blackouts and long distances. On twenty-one maps never used for tuning, the starter bot scores one hundred sixty-seven. Ours scores six hundred and two, with no crashes and no no-fly hits.
->
-> Then we tried to break it, with a single drone, every hub dark at once, and no-fly zones on top of the hubs. Nothing crashed.
->
-> Perishables lose value from the moment they are loaded, so the planner counts that loss in every plan.
-
-## 5. Limitations and credit (3:45 to 4:30)
-
-**Show:** a slide with the four weaknesses as short bullets, then your team names.
-
-> It is not perfect. Only about a third of the heaviest Critical orders get delivered. Our drones never hand cargo to each other. The planner underestimates the risk of landing at a dark hub, like that Runner. And it can't predict surprise orders. When we let it see them early, as an experiment, it gained over twenty points a map on average.
->
-> For credit: we used Claude Code, an AI coding assistant, to write, test and tune this controller. Our team [WHAT YOUR TEAM DID, IN YOUR OWN WORDS].
->
-> We are [TEAM NAME]. Thank you for watching.
-
----
-
-# Recording guide
-
-Open `viewer/index.html` and drag in a replay from `video/replays/`. Use a wide window, or the side-by-side maps in Clip 1 will stack on top of each other.
-
-| Clip | Replay file | Ticks | Speed | Point at |
-|---|---|---|---|---|
-| 1 | A: `starter_gale.json`, B: `our_gale.json` | 40 to 100, then pause | 1x | Crash count and the "B vs A" score |
-| 2 | `our_gale.json` | 28 to 56 | .5x | `D02_H` scans at tick 36. `D04_R` delivers at ticks 52 and 55 |
-| 3 | `our_gale.json` | 99 to 110 | .5x | `D09_S` going around storm S2 near hub H3 |
-| 4 | `our_frontier.json` | 82 to 105 | .5x | `D06_S` charging at hub H3 on tick 94, delivering at 104 |
-| 5 | `our_cold.json` | 86 to 137 | 1x | `D05_R` stuck at hub H1 from tick 90 |
-
-- **Follow one drone:** open the **Inspector** tab, click the drone's name, then press `F`.
-- **Clean screen:** press `V` for presentation mode.
-- **Side by side (Clip 1):** open the `...` menu, choose **Compare runs**, then load one file into A and one into B.
-- **Short clips:** playback runs at 6 ticks a second at 1x. If a clip ends before your line does, pause on the last frame and keep talking.
-
-The viewer shows the bot's file name as the team name, so these replays say `TEAM_CODE`. After you rename the submission file, save the three replays again. The tick numbers stay the same as long as the code doesn't change.
-
-```powershell
-py run.py --bot your_code_here.py --scenario pub_02_gale_corridor --save-replay video/replays/our_gale.json
+```sh
+npm install --prefix video --no-save --no-package-lock playwright@1.62.1
+node video/render.cjs
+node video/render.cjs render
 ```
 
-```powershell
-py run.py --bot your_code_here.py --scenario pub_03_cold_chain_surge --save-replay video/replays/our_cold.json
-```
+The first Node command writes 24 preview images. The second encodes the MP4. Both write to `video/build/` so the checked-in film stays intact.
 
-```powershell
-py run.py --bot your_code_here.py --scenario pub_04_frontier_relay --save-replay video/replays/our_frontier.json
-```
+## 00:00–00:10  Decode the Storm
 
-# Tables for your slides
+Replay `our_valley.json`, ticks 51–83, drone `D02_H`.
 
-**Results**
+A Heavy enters a storm with two parcels. Should it turn back now or deliver both and fly home lighter?
 
-| Maps | Starter bot | Our bot |
-|---|---|---|
-| 4 public maps | 151.5 | 628.3 |
-| 21 new maps never used for tuning | 166.6 | 602.0 |
+Follow D02_H in Valley Ops.
 
-Each figure is 70% average score plus 30% worst map, the same formula the contest uses.
+## 00:10–00:20  Drafting the fleet
 
-**Fleet tests** (average change per map, compared with our fleet)
+Graphic showing the 1,000-credit fleet.
 
-| Fleet | 25 tuning maps | 21 maps kept aside |
-|---|---|---|
-| Ours: 3 Runners, 2 Heavies, rest Scouts | 0 | 0 |
-| 5 Runners, 1 Heavy, rest Scouts | +6.6 | −6.9 |
-| 0 Runners, 5 Heavies, rest Scouts | −50.2 | not tested |
+Two Heavies carry bulky loads. Three Runners handle medium orders. Scouts bring speed and wide sensors.
 
-# If a judge asks
+A third Heavy cost 18.6 points per map in an early 25-map test.
 
-- **Why not search longer?** Six times more search changed the average score by less than one point, so we kept the faster version. It uses under 2 of the 30 seconds allowed.
-- **Why keep a fleet that lost on the tuning maps?** The other fleet's gain disappeared on maps we hadn't tuned on. The differences are small, so we chose the one that didn't depend on the tuning maps.
-- **What if the code hits an error mid-game?** That tick falls back to a simple safe mode, so one bad tick can't lose the whole map. It was never needed in our tests.
-- **What would you improve next?** Heavy Critical orders and the dark-hub risk, because those are the losses we can see in the replays.
+## 00:20–00:30  Time is worth points
+
+Replay `our_valley.json`, ticks 0–34.
+
+Critical orders count four times as much as Standard. Late deliveries in grace earn half value and lose deadline credit.
+
+We subtract estimated time and energy costs from each route’s reward.
+
+## 00:30–00:40  Replan every tick
+
+Replay `our_gale.json`, ticks 61–94.
+
+We try different stops for new orders, then remove and reassign a few uncollected jobs. We keep changes that raise estimated points.
+
+A fixed seed makes the search repeatable.
+
+## 00:40–00:50  Wait for a partner
+
+Replay `our_valley.json`, ticks 8–37.
+
+A flexible single order can wait up to four ticks for another parcel. This saves a flight when the two fit together.
+
+Critical orders skip this wait.
+
+## 00:50–01:00  Aim inside the circle
+
+Graphic showing service geometry.
+
+Among points we can reach this tick, we prefer one that shortens the next leg in the forecast wind.
+
+Delivery and docking each have a radius.
+
+## 01:00–01:10  Plan an exit
+
+Replay `our_gale.json`, ticks 98–132.
+
+We compare storm detours and check each flight segment against active zones. A warning can trigger an early exit.
+
+Wind forecasts cover only 20 ticks.
+
+## 01:10–01:20  Two orders in a storm
+
+Replay `our_valley.json`, ticks 68–75, drone `D02_H`.
+
+At tick 72, D02_H loads 9.3 kg at H2. The Critical parcel loses 3.3% of its original value per tick after pickup.
+
+Freshness bottoms out at 35%.
+
+## 01:20–01:30  Deliver or retreat?
+
+Replay `our_valley.json`, ticks 75–86, drone `D02_H`.
+
+We simulate the return with a lighter load. The Heavy delivers 6.3 kg at tick 85, two ticks before deadline.
+
+Just 3 kg remain on board.
+
+## 01:30–01:40  A second deadline
+
+Replay `our_valley.json`, ticks 86–96, drone `D02_H`.
+
+The Heavy continues east. At tick 93 it delivers the Urgent parcel with three ticks to spare.
+
+It can now fly empty to a different hub.
+
+## 01:40–01:50  A narrow return
+
+Replay `our_valley.json`, ticks 96–116, drone `D02_H`.
+
+D02_H reaches H3 with only 1.4 battery at tick 112. It starts charging one tick later.
+
+A wind change could have erased that margin.
+
+## 01:50–02:00  Six hidden orders
+
+Replay `our_gale.json`, ticks 20–32, drone `D10_S`.
+
+Scout D10_S sweeps its sensor past the recon center at tick 28. The scan reveals six jobs and starts their deadlines.
+
+Hidden orders count even if we miss the scan.
+
+## 02:00–02:10  One flight for three
+
+Replay `our_gale.json`, ticks 35–45, drone `D02_H`.
+
+At tick 41, D02_H picks up 11.8 kg of newly revealed cargo. A Runner could carry only 7.5 kg.
+
+The Heavy can take all three parcels.
+
+## 02:10–02:20  Three on-time drops
+
+Replay `our_gale.json`, ticks 45–62, drone `D02_H`.
+
+The Heavy delivers the Urgent parcel at tick 56 and the Critical parcels at 57 and 60.
+
+Across the fleet, four of six hidden orders arrive on time.
+
+## 02:20–02:30  An 866-unit delivery
+
+Replay `our_frontier.json`, ticks 44–62, drone `D07_S`.
+
+Scout D07_S loads a 3.6 kg Urgent parcel at H2 on tick 51. It heads for H3 to recharge en route.
+
+The deadline is tick 84.
+
+## 02:30–02:40  Charge just enough
+
+Replay `our_frontier.json`, ticks 62–69, drone `D07_S`.
+
+Four charging ticks at H3 raise the battery from 28.6 to 64.6. The Scout leaves before reaching its capacity of 85.
+
+The same drone keeps the parcel.
+
+## 02:40–02:50  Five ticks to spare
+
+Replay `our_frontier.json`, ticks 69–89, drone `D07_S`.
+
+D07_S delivers at tick 79 and returns to H3. Waiting for a full battery would have cost three more ticks.
+
+This route uses an intermediate charging stop.
+
+## 02:50–03:00  When H1 loses power
+
+Replay `our_cold.json`, ticks 83–113.
+
+At tick 90 the central hub stops charging. We compare the wait for power with the cost of reaching another hub.
+
+Drones can still load and rest here.
+
+## 03:00–03:10  More drops, fewer points
+
+Replay `our_cold.json`, ticks 113–139.
+
+During the outage, 20 of 22 deliveries arrive on time. Over the full map, seven more deliveries still cost us 1.50 points.
+
+Deadline and early credit fell.
+
+## 03:10–03:20  Public score up 41.11
+
+Graphic showing the four public map results.
+
+Each set counts 70% of the mean and 30% of the weakest map. Frontier Relay rose from 595.15 to 636.77.
+
+The baseline is our previous working controller.
+
+## 03:20–03:30  42 new maps
+
+Graphic showing the two held-out groups.
+
+We froze the code before testing. The second set adds clustered drops, uneven hub demand and bursts of new orders.
+
+These are generated maps. The judging maps remain unseen.
+
+## 03:30–03:40  Where we still lose
+
+Replay `our_cold.json`, ticks 145–181.
+
+We won 33 of 42 tests. There were two no-fly violations across those maps, but no crashes or invalid actions.
+
+Heavy cargo and long routes still limit throughput.
+
+## 03:40–03:50  AI and offline play
+
+Replay `our_frontier.json`, ticks 183–215.
+
+Claude Code and Codex helped develop and test the controller. Codex also prepared the captions and replay video.
+
+The Python controller runs offline using visible information only.
+
+## 03:50–04:00  669.45 public points
+
+Replay `our_valley.json`, ticks 215–239.
+
+We group compatible orders, aim for the next leg and check the battery after each drop.
+
+Across four public maps, 373 deliveries and zero safety penalties.
+
+## Reproduction notes
+
+The reference for the results is the controller in commit `639777b`. See `../RESULTS.md` for details and the test commands. If the controller changes, re-export the replays and verify the timing, scores and captions again. Use the assigned filename for the submission. The contest permits captions or the team’s own voice.
